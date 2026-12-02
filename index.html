@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MintScope — Solana Analytics</title>
+<meta name="description" content="MintScope Solana Analytics: live Solana-ecosystem token markets, trending tokens and market signals. Data by CoinGecko API.">
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#12181f; --panel2:#171f28; --line:#22303d;
+    --text:#e8f0ea; --muted:#8fa3a0; --mint:#3ddc97; --mint-dim:#1d5c44;
+    --red:#ff5c5c; --green:#3ddc97; --amber:#ffb84d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--mint);text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px}
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;justify-content:space-between}
+  .brand{display:flex;flex-direction:column;justify-content:center}
+  .logo{font-size:28px;font-weight:800;letter-spacing:.5px}
+  .logo .scope{color:var(--mint)}
+  .tagline{color:var(--muted);font-size:13px;margin-top:2px}
+  .solcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:12px 16px;min-width:320px;flex:1;max-width:520px}
+  .solcard .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .solprice{font-size:26px;font-weight:800}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;
+    padding:3px 10px;font-size:12px;color:var(--muted)}
+  .chip b{color:var(--text)}
+  .pos{color:var(--green)} .neg{color:var(--red)}
+  #statusbar{margin:14px 0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;
+    background:var(--panel);font-size:13px;color:var(--muted);display:flex;
+    justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+  #statusbar .live{color:var(--green)} #statusbar .warn{color:var(--amber)}
+  button{background:var(--mint);color:#06251a;border:0;border-radius:8px;
+    padding:7px 14px;font-weight:700;cursor:pointer;font-size:13px}
+  button:disabled{opacity:.5;cursor:wait}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:14px 0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .panel h2{font-size:15px;margin:0 0 10px 0;letter-spacing:.3px}
+  .panel h2 .sub{color:var(--muted);font-weight:400;font-size:12px}
+  .sigrow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed #1c2833}
+  .sigrow:last-child{border-bottom:0}
+  .sigrow .nm{display:flex;gap:8px;align-items:center;font-size:14px}
+  .sigrow img{width:20px;height:20px;border-radius:50%}
+  .sigrow .val{font-size:13px;text-align:right}
+  .badge{background:var(--mint-dim);color:var(--mint);border-radius:6px;
+    font-size:10px;font-weight:700;padding:2px 6px;letter-spacing:.5px}
+  .badge.grey{background:#2a3641;color:#9db4ad}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;align-items:center}
+  .controls input[type=text], .controls select, .controls input[type=password]{
+    background:var(--panel);border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:8px 10px;font-size:13px}
+  .controls input[type=text]{flex:1;min-width:180px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:9px 8px;text-align:right;border-bottom:1px solid #1a242e;white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  th:nth-child(2),td:nth-child(2){text-align:left}
+  td.coin{display:flex;align-items:center;gap:9px}
+  td.coin img{width:24px;height:24px;border-radius:50%}
+  .sym{color:var(--muted);font-size:11.5px;text-transform:uppercase}
+  .tablewrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+  .spark{display:block}
+  .settings{margin:14px 0;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:12px 16px;font-size:13px;color:var(--muted)}
+  .settings input{margin:0 6px}
+  footer{margin:22px 0 8px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.7}
+  .empty{color:var(--muted);font-size:13px;padding:8px 0}
+  @media (max-width:640px){ .solcard{min-width:100%} .logo{font-size:24px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo">Mint<span class="scope">Scope</span></div>
+      <div class="tagline">Solana Analytics — the long tail of the Solana ecosystem, live.</div>
+      <div class="tagline">Built for the CoinGecko × Superteam <b>Long Tail</b> hackathon · Analytics / Data / Media track</div>
+    </div>
+    <div class="solcard" id="solcard">
+      <div class="row">
+        <div><span style="color:var(--muted);font-size:12px">SOLANA (SOL)</span><br>
+        <span class="solprice" id="sol-price">—</span></div>
+        <canvas id="sol-spark" width="180" height="48" class="spark"></canvas>
+      </div>
+      <div class="chips">
+        <span class="chip">1h <b id="sol-1h">—</b></span>
+        <span class="chip">24h <b id="sol-24h">—</b></span>
+        <span class="chip">7d <b id="sol-7d">—</b></span>
+        <span class="chip">Mkt cap <b id="sol-mcap">—</b></span>
+        <span class="chip">24h vol <b id="sol-vol">—</b></span>
+        <span class="chip">vs ATH <b id="sol-ath">—</b></span>
+      </div>
+    </div>
+  </header>
+
+  <div id="statusbar">
+    <span id="status-text">Loading live data…</span>
+    <span><button id="refresh-btn" type="button">↻ Refresh</button></span>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>🚀 Top gainers · 24h <span class="sub">Solana ecosystem</span></h2>
+      <div id="gainers"><div class="empty">—</div></div>
+    </div>
+    <div class="panel">
+      <h2>🔻 Top losers · 24h <span class="sub">Solana ecosystem</span></h2>
+      <div id="losers"><div class="empty">—</div></div>
+    </div>
+    <div class="panel">
+      <h2>🔥 Volume spikes <span class="sub">24h volume ÷ market cap</span></h2>
+      <div id="spikes"><div class="empty">—</div></div>
+    </div>
+    <div class="panel">
+      <h2>📈 Trending now <span class="sub">CoinGecko search · <span class="badge">SOLANA</span> = in ecosystem list</span></h2>
+      <div id="trending"><div class="empty">—</div></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <input type="text" id="filter" placeholder="Filter tokens… (e.g. jup, bonk, render)">
+    <select id="sort">
+      <option value="market_cap">Sort: Market cap</option>
+      <option value="chg24">Sort: 24h change</option>
+      <option value="chg7d">Sort: 7d change</option>
+      <option value="volume">Sort: 24h volume</option>
+    </select>
+    <label style="font-size:13px;color:var(--muted)"><input type="checkbox" id="solonly"> Trending: Solana only</label>
+  </div>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr>
+        <th>#</th><th>Token</th><th>Price</th><th>1h %</th><th>24h %</th><th>7d %</th>
+        <th>24h Volume</th><th>Market Cap</th><th>Last 7 days</th>
+      </tr></thead>
+      <tbody id="tbody"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="settings">
+    <b style="color:var(--text)">Optional:</b> paste a CoinGecko <i>demo</i> API key to raise rate limits —
+    it is stored only in your browser (localStorage) and sent only to api.coingecko.com.
+    <input type="password" id="apikey" placeholder="CG-…" size="26">
+    <button id="savekey" type="button">Save key</button>
+    <span id="keystate"></span>
+  </div>
+
+  <footer>
+    Data by CoinGecko API · Prices can be delayed by the public API rate limits.<br>
+    MintScope Solana Analytics — an open-source demo for the Long Tail hackathon. Not financial advice.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* === CORE LOGIC START === */
+var CG_BASE = "https://api.coingecko.com/api/v3";
+var STABLE_IDS = { "tether":1, "usd-coin":1, "dai":1, "first-digital-usd":1, "ethena-usde":1, "paypal-usd":1 };
+
+function cgUrl(path, apiKey){
+  if (apiKey) return CG_BASE + path + (path.indexOf("?") >= 0 ? "&" : "?") + "x_cg_demo_api_key=" + encodeURIComponent(apiKey);
+  return CG_BASE + path;
+}
+function marketsPath(){
+  return "/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc" +
+         "&per_page=50&page=1&sparkline=true&price_change_percentage=1h,24h,7d";
+}
+function trendingPath(){ return "/search/trending"; }
+
+function fmtPrice(p){
+  if (p === null || p === undefined || isNaN(p)) return "—";
+  if (p >= 1000) return "$" + p.toLocaleString("en-US",{maximumFractionDigits:2});
+  if (p >= 1)    return "$" + p.toFixed(2);
+  if (p >= 0.01) return "$" + p.toFixed(4);
+  return "$" + p.toPrecision(3);
+}
+function fmtCompact(n){
+  if (n === null || n === undefined || isNaN(n)) return "—";
+  if (n >= 1e12) return "$" + (n/1e12).toFixed(2) + "T";
+  if (n >= 1e9)  return "$" + (n/1e9).toFixed(2) + "B";
+  if (n >= 1e6)  return "$" + (n/1e6).toFixed(2) + "M";
+  if (n >= 1e3)  return "$" + (n/1e3).toFixed(1) + "K";
+  return "$" + n.toFixed(0);
+}
+function fmtPct(x){
+  if (x === null || x === undefined || isNaN(x)) return "—";
+  return (x >= 0 ? "+" : "") + x.toFixed(2) + "%";
+}
+function pctClass(x){
+  if (x === null || x === undefined || isNaN(x)) return "";
+  return x >= 0 ? "pos" : "neg";
+}
+function chg(m, win){ // win: '1h' | '24h' | '7d'
+  var v = m["price_change_percentage_" + win + "_in_currency"];
+  return (v === undefined) ? null : v;
+}
+function computeSignals(markets){
+  var tradable = markets.filter(function(m){ return !STABLE_IDS[m.id] && chg(m,"24h") !== null; });
+  var byChg = tradable.slice().sort(function(a,b){ return chg(b,"24h") - chg(a,"24h"); });
+  var gainers = byChg.slice(0,5);
+  var losers  = byChg.slice(-5).reverse();
+  var spikes = markets.filter(function(m){ return m.market_cap > 0 && m.total_volume > 0; })
+    .map(function(m){ return { m:m, turnover: m.total_volume / m.market_cap }; })
+    .sort(function(a,b){ return b.turnover - a.turnover; })
+    .slice(0,5);
+  return { gainers: gainers, losers: losers, spikes: spikes };
+}
+function tagTrending(trendingCoins, markets){
+  var eco = {};
+  markets.forEach(function(m){ eco[m.id] = 1; });
+  return trendingCoins.map(function(c){
+    var it = c.item || {};
+    return {
+      id: it.id, name: it.name, symbol: it.symbol, rank: it.market_cap_rank,
+      thumb: it.thumb,
+      chg24: (it.data && it.data.price_change_percentage_24h) ? it.data.price_change_percentage_24h.usd : null,
+      isSolana: !!eco[it.id]
+    };
+  });
+}
+function sparkPoints(prices, w, h){
+  if (!prices || prices.length < 2) return "";
+  var step = Math.max(1, Math.floor(prices.length / 48));
+  var pts = [];
+  for (var i = 0; i < prices.length; i += step) pts.push(prices[i]);
+  if (pts[pts.length-1] !== prices[prices.length-1]) pts.push(prices[prices.length-1]);
+  var min = Math.min.apply(null, pts), max = Math.max.apply(null, pts), rng = (max - min) || 1;
+  return pts.map(function(p, i){
+    var x = (i / (pts.length - 1)) * w;
+    var y = h - 3 - ((p - min) / rng) * (h - 6);
+    return x.toFixed(1) + "," + y.toFixed(1);
+  }).join(" ");
+}
+function findSol(markets){
+  for (var i = 0; i < markets.length; i++) if (markets[i].id === "solana") return markets[i];
+  return null;
+}
+/* === CORE LOGIC END === */
+
+/* === APP (browser only) === */
+if (typeof document !== "undefined") {
+  var CACHE_KEY = "mintscope_cache_v1", APIKEY_KEY = "mintscope_cg_demo_key";
+  var state = { markets: null, trending: null, updatedAt: 0, fromCache: false };
+  var $ = function(id){ return document.getElementById(id); };
+
+  function getKey(){ try { return localStorage.getItem(APIKEY_KEY) || ""; } catch(e){ return ""; } }
+  function loadCache(){
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return false;
+      var c = JSON.parse(raw);
+      if (!c || !c.markets) return false;
+      state.markets = c.markets; state.trending = c.trending || null;
+      state.updatedAt = c.ts || 0; state.fromCache = true;
+      return true;
+    } catch(e){ return false; }
+  }
+  function saveCache(){
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: state.updatedAt, markets: state.markets, trending: state.trending })); } catch(e){}
+  }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  function setStatus(html, warn){
+    $("status-text").innerHTML = (warn ? '<span class="warn">⚠ </span>' : '<span class="live">● </span>') + html;
+  }
+  function renderSol(){
+    var s = findSol(state.markets || []);
+    if (!s) return;
+    $("sol-price").textContent = fmtPrice(s.current_price);
+    var set = function(id, v){ var el = $(id); el.textContent = fmtPct(v); el.className = pctClass(v); };
+    set("sol-1h", chg(s,"1h")); set("sol-24h", chg(s,"24h")); set("sol-7d", chg(s,"7d"));
+    $("sol-mcap").textContent = fmtCompact(s.market_cap);
+    $("sol-vol").textContent  = fmtCompact(s.total_volume);
+    $("sol-ath").textContent  = fmtPct(s.ath_change_percentage);
+    var cv = $("sol-spark"), ctx = cv.getContext("2d");
+    ctx.clearRect(0,0,cv.width,cv.height);
+    var pts = sparkPoints(s.sparkline_in_7d && s.sparkline_in_7d.price, cv.width, cv.height);
+    if (pts) {
+      var arr = pts.split(" ").map(function(p){ var xy = p.split(","); return [parseFloat(xy[0]), parseFloat(xy[1])]; });
+      ctx.beginPath();
+      arr.forEach(function(xy, i){ i ? ctx.lineTo(xy[0], xy[1]) : ctx.moveTo(xy[0], xy[1]); });
+      ctx.strokeStyle = (chg(s,"7d") >= 0) ? "#3ddc97" : "#ff5c5c"; ctx.lineWidth = 1.8; ctx.stroke();
+    }
+  }
+  function sigRow(m, valHtml){
+    return '<div class="sigrow"><div class="nm">' +
+      (m.image ? '<img src="' + esc(m.image) + '" alt="">' : "") +
+      "<span>" + esc(m.name) + ' <span class="sym">' + esc(m.symbol) + "</span></span></div>" +
+      '<div class="val">' + valHtml + "<br>" + fmtPrice(m.current_price) + "</div></div>";
+  }
+  function renderSignals(){
+    var sig = computeSignals(state.markets);
+    $("gainers").innerHTML = sig.gainers.map(function(m){
+      return sigRow(m, '<span class="pos">' + fmtPct(chg(m,"24h")) + "</span>"); }).join("") || '<div class="empty">No data</div>';
+    $("losers").innerHTML = sig.losers.map(function(m){
+      return sigRow(m, '<span class="neg">' + fmtPct(chg(m,"24h")) + "</span>"); }).join("") || '<div class="empty">No data</div>';
+    $("spikes").innerHTML = sig.spikes.map(function(s){
+      return sigRow(s.m, '<span style="color:var(--amber)">' + s.turnover.toFixed(2) + "×</span>"); }).join("") || '<div class="empty">No data</div>';
+  }
+  function renderTrending(){
+    if (!state.trending) { $("trending").innerHTML = '<div class="empty">Trending unavailable</div>'; return; }
+    var tagged = tagTrending(state.trending, state.markets || []);
+    if ($("solonly").checked) tagged = tagged.filter(function(t){ return t.isSolana; });
+    $("trending").innerHTML = tagged.slice(0,10).map(function(t){
+      return '<div class="sigrow"><div class="nm">' +
+        (t.thumb ? '<img src="' + esc(t.thumb) + '" alt="">' : "") +
+        "<span>" + esc(t.name) + ' <span class="sym">' + esc(t.symbol) + "</span></span>" +
+        (t.isSolana ? ' <span class="badge">SOLANA</span>' : ' <span class="badge grey">OTHER CHAIN</span>') +
+        '</div><div class="val">' + (t.chg24 === null ? "—" : '<span class="' + pctClass(t.chg24) + '">' + fmtPct(t.chg24) + "</span>") +
+        "<br>#" + (t.rank || "—") + " mcap</div></div>";
+    }).join("") || '<div class="empty">No Solana-ecosystem tokens in the trending list right now.</div>';
+  }
+  function renderTable(){
+    var rows = (state.markets || []).slice();
+    var q = $("filter").value.trim().toLowerCase();
+    if (q) rows = rows.filter(function(m){ return (m.name + " " + m.symbol + " " + m.id).toLowerCase().indexOf(q) >= 0; });
+    var mode = $("sort").value;
+    if (mode === "chg24") rows.sort(function(a,b){ return (chg(b,"24h")||-1e9) - (chg(a,"24h")||-1e9); });
+    if (mode === "chg7d") rows.sort(function(a,b){ return (chg(b,"7d")||-1e9) - (chg(a,"7d")||-1e9); });
+    if (mode === "volume") rows.sort(function(a,b){ return (b.total_volume||0) - (a.total_volume||0); });
+    $("tbody").innerHTML = rows.map(function(m, i){
+      var pts = sparkPoints(m.sparkline_in_7d && m.sparkline_in_7d.price, 110, 30);
+      var col = (chg(m,"7d") >= 0) ? "#3ddc97" : "#ff5c5c";
+      return "<tr><td>" + (m.market_cap_rank || i+1) + '</td><td><div class="coin">' +
+        (m.image ? '<img src="' + esc(m.image) + '" alt="">' : "") +
+        "<span>" + esc(m.name) + '<br><span class="sym">' + esc(m.symbol) + "</span></span></div></td>" +
+        "<td>" + fmtPrice(m.current_price) + "</td>" +
+        '<td class="' + pctClass(chg(m,"1h")) + '">' + fmtPct(chg(m,"1h")) + "</td>" +
+        '<td class="' + pctClass(chg(m,"24h")) + '">' + fmtPct(chg(m,"24h")) + "</td>" +
+        '<td class="' + pctClass(chg(m,"7d")) + '">' + fmtPct(chg(m,"7d")) + "</td>" +
+        "<td>" + fmtCompact(m.total_volume) + "</td>" +
+        "<td>" + fmtCompact(m.market_cap) + "</td>" +
+        '<td><svg width="110" height="30" class="spark">' + (pts ? '<polyline fill="none" stroke="' + col + '" stroke-width="1.5" points="' + pts + '"/>' : "") + "</svg></td></tr>";
+    }).join("") || '<tr><td colspan="9" class="empty">No tokens match.</td></tr>';
+  }
+  function renderAll(){ renderSol(); renderSignals(); renderTrending(); renderTable(); }
+
+  function fetchJson(url){
+    return fetch(url).then(function(r){
+      if (r.status === 429) throw new Error("rate limited (HTTP 429)");
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+  function refresh(){
+    var btn = $("refresh-btn"); btn.disabled = true;
+    setStatus("Fetching live data from CoinGecko…", false);
+    var key = getKey();
+    var pMarkets = fetchJson(cgUrl(marketsPath(), key));
+    var pTrend = fetchJson(cgUrl(trendingPath(), key)).catch(function(){ return null; });
+    Promise.all([pMarkets, pTrend]).then(function(res){
+      state.markets = res[0];
+      if (res[1] && res[1].coins) state.trending = res[1].coins;
+      state.updatedAt = Date.now(); state.fromCache = false;
+      saveCache(); renderAll();
+      setStatus("Live · updated " + new Date(state.updatedAt).toUTCString() + " · Data by CoinGecko API", false);
+    }).catch(function(err){
+      if (state.markets) {
+        renderAll();
+        setStatus("Could not refresh (" + esc(err.message) + ") — showing cached data from " +
+          (state.updatedAt ? new Date(state.updatedAt).toUTCString() : "earlier") + ". Try again in a minute.", true);
+      } else {
+        setStatus("Could not load data (" + esc(err.message) + "). The public CoinGecko API is rate-limited — wait a minute and press Refresh, or add a free demo API key below.", true);
+      }
+    }).then(function(){ btn.disabled = false; });
+  }
+
+  $("refresh-btn").addEventListener("click", refresh);
+  $("filter").addEventListener("input", renderTable);
+  $("sort").addEventListener("change", renderTable);
+  $("solonly").addEventListener("change", renderTrending);
+  $("savekey").addEventListener("click", function(){
+    var v = $("apikey").value.trim();
+    try { v ? localStorage.setItem(APIKEY_KEY, v) : localStorage.removeItem(APIKEY_KEY); } catch(e){}
+    $("keystate").textContent = v ? "Key saved — refreshing…" : "Key cleared.";
+    if (v) refresh();
+  });
+  if (getKey()) $("keystate").textContent = "A demo key is saved in this browser.";
+
+  if (loadCache()) {
+    renderAll();
+    setStatus("Showing cached data from " + new Date(state.updatedAt).toUTCString() + " — refreshing…", false);
+  }
+  refresh();
+  setInterval(refresh, 180000);
+}
+</script>
+</body>
+</html>
